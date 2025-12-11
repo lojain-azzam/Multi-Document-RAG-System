@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document Query - Multi-Document RAG System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📚 Multi-Document RAG System</h1>
+            <nav>
+                <a href="/" class="nav-link">Documents</a>
+                <a href="/upload" class="nav-link">Upload</a>
+            </nav>
+        </header>
+
+        <main class="document-main">
+            <div class="document-header">
+                <h2 id="document-title">Document Query</h2>
+                <a href="/" class="btn btn-secondary">Back to Documents</a>
+            </div>
+
+            <div class="query-section">
+                <!-- Message History -->
+                <div id="message-history" class="message-history"></div>
+
+                <!-- Answer Section -->
+                <div id="answer-section" class="answer-section hidden">
+                    <h3>Answer</h3>
+                    <div id="answer-content" class="answer-content"></div>
+                </div>
+
+                <!-- Loading Indicator -->
+                <div id="loading" class="loading hidden">
+                    <div class="typing-indicator">
+                        <span>Processing query</span>
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                    </div>
+                </div>
+
+                <!-- Error Message -->
+                <div id="error" class="error hidden"></div>
+            </div>
+
+            <!-- Chunks Panel -->
+            <div class="chunks-panel hidden" id="chunks-panel">
+                <h3>Retrieved Chunks</h3>
+                <div id="chunks-list" class="chunks-list"></div>
+            </div>
+        </main>
+
+        <!-- Sticky Footer Input -->
+        <div class="sticky-footer">
+            <form id="query-form" class="query-form-footer">
+                <textarea 
+                    id="question-input" 
+                    name="question" 
+                    rows="1"
+                    placeholder="Ask a question about this document..."
+                    required
+                ></textarea>
+                <button type="submit" class="btn btn-primary" id="query-btn">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="22" y1="2" x2="11" y2="13"></line>
+                        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                    </svg>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const docId = '{{ doc_id }}';
+        const queryForm = document.getElementById('query-form');
+        const questionInput = document.getElementById('question-input');
+        const queryBtn = document.getElementById('query-btn');
+        const loading = document.getElementById('loading');
+        const error = document.getElementById('error');
+        const answerSection = document.getElementById('answer-section');
+        const answerContent = document.getElementById('answer-content');
+        const chunksPanel = document.getElementById('chunks-panel');
+        const chunksList = document.getElementById('chunks-list');
+        const messageHistory = document.getElementById('message-history');
+        let questionKeywords = [];
+
+        // Auto-resize textarea
+        questionInput.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+        });
+
+        // Load document info
+        window.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const response = await fetch(`/api/document/${docId}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    document.getElementById('document-title').textContent = data.document.filename;
+                }
+            } catch (err) {
+                console.error('Error loading document info:', err);
+            }
+        });
+
+        // Form submission
+        queryForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const question = questionInput.value.trim();
+            if (!question) {
+                showError('Please enter a question');
+                return;
+            }
+
+            // Extract keywords for highlighting
+            questionKeywords = extractKeywords(question);
+
+            // Add user message to history
+            addMessageToHistory(question, 'user');
+
+            // Hide previous results
+            answerSection.classList.add('hidden');
+            chunksPanel.classList.add('hidden');
+            error.classList.add('hidden');
+            loading.classList.remove('hidden');
+            queryBtn.disabled = true;
+
+            // Clear input
+            questionInput.value = '';
+            questionInput.style.height = 'auto';
+
+            // Scroll to bottom
+            scrollToBottom();
+
+            try {
+                const response = await fetch(`/api/query/${docId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ question })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // Display answer with typing animation
+                    displayAnswerWithTyping(data.answer);
+                    
+                    // Display chunks with staggered animation
+                    if (data.chunks && data.chunks.length > 0) {
+                        displayChunks(data.chunks);
+                    }
+                } else {
+                    throw new Error(data.error || 'Query failed');
+                }
+            } catch (err) {
+                showError(`Query failed: ${err.message}`);
+            } finally {
+                loading.classList.add('hidden');
+                queryBtn.disabled = false;
+            }
+        });
+
+        function addMessageToHistory(text, type) {
+            const bubble = document.createElement('div');
+            bubble.className = `message-bubble ${type}`;
+            bubble.textContent = text;
+            bubble.style.animation = 'fadeInUp 0.4s ease-out';
+            messageHistory.appendChild(bubble);
+            scrollToBottom();
+        }
+
+        function displayAnswerWithTyping(answer) {
+            answerSection.classList.remove('hidden');
+            answerContent.textContent = '';
+            
+            // Add assistant message to history
+            addMessageToHistory(answer, 'assistant');
+            
+            // Typewriter effect
+            let index = 0;
+            const typingSpeed = 20;
+            
+            function typeChar() {
+                if (index < answer.length) {
+                    answerContent.textContent += answer.charAt(index);
+                    index++;
+                    setTimeout(typeChar, typingSpeed);
+                    scrollToBottom();
+                }
+            }
+            
+            typeChar();
+        }
+
+        function displayChunks(chunks) {
+            chunksPanel.classList.remove('hidden');
+            chunksList.innerHTML = '';
+            
+            chunks.forEach((chunk, index) => {
+                setTimeout(() => {
+                    const chunkCard = document.createElement('div');
+                    chunkCard.className = 'chunk-card';
+                    chunkCard.style.animationDelay = `${index * 0.1}s`;
+                    
+                    const highlightedText = highlightKeywords(chunk.text, questionKeywords);
+                    
+                    chunkCard.innerHTML = `
+                        <div class="chunk-header">
+                            <span class="chunk-id">Chunk ${chunk.id}</span>
+                            <span class="chunk-score">Score: ${chunk.score.toFixed(4)}</span>
+                        </div>
+                        <div class="chunk-text">${highlightedText}</div>
+                    `;
+                    
+                    chunksList.appendChild(chunkCard);
+                }, index * 100);
+            });
+        }
+
+        function highlightKeywords(text, keywords) {
+            if (!keywords || keywords.length === 0) {
+                return escapeHtml(text);
+            }
+            
+            let highlighted = escapeHtml(text);
+            keywords.forEach(keyword => {
+                const regex = new RegExp(`(${keyword})`, 'gi');
+                highlighted = highlighted.replace(regex, '<span class="highlight">$1</span>');
+            });
+            
+            return highlighted;
+        }
+
+        function extractKeywords(text) {
+            const stopwords = new Set(['the', 'a', 'an', 'is', 'are', 'was', 'were', 'what', 'when', 'where', 'who', 'how', 'why', 'this', 'that', 'these', 'those', 'and', 'or', 'but']);
+            const words = text.toLowerCase().match(/\b\w+\b/g) || [];
+            return words.filter(w => w.length > 2 && !stopwords.has(w));
+        }
+
+        function showError(message) {
+            error.textContent = message;
+            error.classList.remove('hidden');
+            scrollToBottom();
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function scrollToBottom() {
+            setTimeout(() => {
+                window.scrollTo({
+                    top: document.body.scrollHeight,
+                    behavior: 'smooth'
+                });
+            }, 100);
+        }
+
+        // Enter key to submit (Shift+Enter for new line)
+        questionInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                queryForm.dispatchEvent(new Event('submit'));
+            }
+        });
+    </script>
+
+</body>
+</html>

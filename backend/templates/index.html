@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Documents - Multi-Document RAG System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📚 Multi-Document RAG System</h1>
+            <nav>
+                <a href="/" class="nav-link active">Documents</a>
+                <a href="/upload" class="nav-link">Upload</a>
+            </nav>
+        </header>
+
+        <main>
+            <div class="page-header">
+                <h2>Documents</h2>
+                <button onclick="loadDocuments()" class="btn btn-secondary">Refresh</button>
+            </div>
+
+            <div id="loading" class="loading hidden">Loading documents...</div>
+            <div id="error" class="error hidden"></div>
+            <div id="documents-list" class="documents-list"></div>
+        </main>
+    </div>
+
+    <script>
+        // Load documents on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            loadDocuments();
+        });
+
+        async function loadDocuments() {
+            const loading = document.getElementById('loading');
+            const error = document.getElementById('error');
+            const list = document.getElementById('documents-list');
+
+            loading.classList.remove('hidden');
+            error.classList.add('hidden');
+            list.innerHTML = '';
+
+            try {
+                const response = await fetch('/api/documents');
+                const data = await response.json();
+
+                if (data.success) {
+                    const documents = data.documents || [];
+                    
+                    if (documents.length === 0) {
+                        list.innerHTML = '<div class="empty-state">No documents uploaded yet. <a href="/upload">Upload your first document</a></div>';
+                    } else {
+                        list.innerHTML = documents.map((doc, index) => `
+                            <div class="document-card" style="animation-delay: ${index * 0.1}s" data-card-index="${index}">
+                                <div class="document-header">
+                                    <h3>${escapeHtml(doc.filename)}</h3>
+                                    <span class="file-type">${doc.file_type.toUpperCase()}</span>
+                                </div>
+                                <div class="document-info">
+                                    <p><strong>Uploaded:</strong> ${formatDate(doc.uploaded_at)}</p>
+                                    <p><strong>Chunks:</strong> ${doc.chunk_count || 0}</p>
+                                    <p><strong>Status:</strong> <span class="status ${doc.indexed ? 'indexed' : 'not-indexed'}">${doc.indexed ? 'Indexed' : 'Not Indexed'}</span></p>
+                                </div>
+                                <div class="document-actions">
+                                    <a href="/document/${doc.doc_id}" class="btn btn-primary">Query Document</a>
+                                    <button onclick="reindexDocument('${doc.doc_id}')" class="btn btn-secondary">Reindex</button>
+                                </div>
+                            </div>
+                        `).join('');
+                        
+                        // Add 3D parallax effect to cards
+                        initCardParallax();
+                    }
+                } else {
+                    throw new Error(data.error || 'Failed to load documents');
+                }
+            } catch (err) {
+                error.textContent = `Error: ${err.message}`;
+                error.classList.remove('hidden');
+            } finally {
+                loading.classList.add('hidden');
+            }
+        }
+
+        // 3D Parallax effect for document cards
+        function initCardParallax() {
+            const cards = document.querySelectorAll('.document-card');
+            
+            cards.forEach(card => {
+                card.addEventListener('mousemove', (e) => {
+                    const rect = card.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    const centerX = rect.width / 2;
+                    const centerY = rect.height / 2;
+                    const rotateX = (y - centerY) / 15;
+                    const rotateY = (centerX - x) / 15;
+                    
+                    card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateY(-8px)`;
+                });
+                
+                card.addEventListener('mouseleave', () => {
+                    card.style.transform = 'perspective(1000px) rotateX(0) rotateY(0) translateY(0)';
+                });
+                
+                // Click to navigate
+                const queryBtn = card.querySelector('.btn-primary');
+                if (queryBtn) {
+                    card.style.cursor = 'pointer';
+                    card.addEventListener('click', (e) => {
+                        if (e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A') {
+                            queryBtn.click();
+                        }
+                    });
+                }
+            });
+        }
+
+        async function reindexDocument(docId) {
+            if (!confirm('Are you sure you want to reindex this document?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/reindex/${docId}`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    alert(`Document reindexed successfully with ${data.chunk_count} chunks`);
+                    loadDocuments();
+                } else {
+                    alert(`Error: ${data.error}`);
+                }
+            } catch (err) {
+                alert(`Error: ${err.message}`);
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleString();
+        }
+    </script>
+</body>
+</html>

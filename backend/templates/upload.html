@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Upload Document - Multi-Document RAG System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📚 Multi-Document RAG System</h1>
+            <nav>
+                <a href="/" class="nav-link">Documents</a>
+                <a href="/upload" class="nav-link active">Upload</a>
+            </nav>
+        </header>
+
+        <main>
+            <div class="page-header">
+                <h2>Upload Document</h2>
+            </div>
+
+            <div class="upload-section">
+                <form id="upload-form" enctype="multipart/form-data">
+                    <div class="form-group">
+                        <label for="file-input" class="file-label" id="drop-zone">
+                            <svg class="pdf-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M14 2H6C5.46957 2 4.96086 2.21071 4.58579 2.58579C4.21071 2.96086 4 3.46957 4 4V20C4 20.5304 4.21071 21.0391 4.58579 21.4142C4.96086 21.7893 5.46957 22 6 22H18C18.5304 22 19.0391 21.7893 19.4142 21.4142C19.7893 21.0391 20 20.5304 20 20V8L14 2Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M14 2V8H20" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M16 13H8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M16 17H8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M10 9H9H8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <span class="file-label-text">Drag & Drop your PDF or TXT file here</span>
+                            <span class="file-label-text file-label-subtext">or click to browse</span>
+                            <input type="file" id="file-input" name="file" accept=".pdf,.txt" required>
+                        </label>
+                        <div id="file-name" class="file-name"></div>
+                    </div>
+
+                    <div id="error" class="error hidden"></div>
+                    <div id="success" class="success hidden"></div>
+
+                    <button type="submit" class="btn btn-primary" id="upload-btn">
+                        <span>Upload and Index</span>
+                    </button>
+                </form>
+
+                <div id="upload-progress" class="upload-progress hidden">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progress-fill"></div>
+                    </div>
+                    <p id="progress-text" class="progress-text">Uploading and indexing document...</p>
+                </div>
+            </div>
+
+            <div class="info-section">
+                <h3>Supported Formats</h3>
+                <ul>
+                    <li><strong>PDF:</strong> Text will be extracted from PDF files</li>
+                    <li><strong>TXT:</strong> Plain text files</li>
+                </ul>
+                <p class="info-note"><strong>Note:</strong> Maximum file size is 16MB. After upload, the document will be automatically indexed.</p>
+            </div>
+
+            <!-- Recent Uploads Section -->
+            <div id="recent-uploads" class="info-section recent-uploads-section hidden">
+                <h3>Recently Uploaded</h3>
+                <div id="recent-list" class="documents-list recent-list-grid"></div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Components
+        const form = document.getElementById('upload-form');
+        const fileInput = document.getElementById('file-input');
+        const dropZone = document.getElementById('drop-zone');
+        const fileName = document.getElementById('file-name');
+        const error = document.getElementById('error');
+        const success = document.getElementById('success');
+        const uploadProgress = document.getElementById('upload-progress');
+        const progressFill = document.getElementById('progress-fill');
+        const progressText = document.getElementById('progress-text');
+        const uploadBtn = document.getElementById('upload-btn');
+        const pdfIcon = document.querySelector('.pdf-icon');
+
+        // 3D Parallax effect on PDF icon
+        dropZone.addEventListener('mousemove', (e) => {
+            const rect = dropZone.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            const centerX = rect.width / 2;
+            const centerY = rect.height / 2;
+            const rotateX = (y - centerY) / 10;
+            const rotateY = (centerX - x) / 10;
+            
+            pdfIcon.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(1.05)`;
+        });
+
+        dropZone.addEventListener('mouseleave', () => {
+            pdfIcon.style.transform = 'perspective(1000px) rotateX(0) rotateY(0) scale(1)';
+        });
+
+        // Drag and Drop handlers
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, () => {
+                dropZone.classList.add('dragover');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, () => {
+                dropZone.classList.remove('dragover');
+            }, false);
+        });
+
+        dropZone.addEventListener('drop', handleDrop, false);
+
+        function handleDrop(e) {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files.length > 0) {
+                fileInput.files = files;
+                handleFileSelect(files[0]);
+            }
+        }
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files[0]) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        function handleFileSelect(file) {
+            if (file) {
+                fileName.textContent = `Selected: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+                fileName.style.animation = 'fadeIn 0.5s ease-out';
+            } else {
+                fileName.textContent = '';
+            }
+        }
+
+        // Form submission
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const file = fileInput.files[0];
+            if (!file) {
+                showError('Please select a file');
+                return;
+            }
+
+            // Validate file type
+            const ext = file.name.split('.').pop().toLowerCase();
+            if (ext !== 'pdf' && ext !== 'txt') {
+                showError('Only PDF and TXT files are allowed');
+                return;
+            }
+
+            // Validate file size (16MB)
+            if (file.size > 16 * 1024 * 1024) {
+                showError('File size exceeds 16MB limit');
+                return;
+            }
+
+            // Hide previous messages
+            error.classList.add('hidden');
+            success.classList.add('hidden');
+
+            // Show progress
+            uploadProgress.classList.remove('hidden');
+            uploadBtn.disabled = true;
+            progressFill.style.width = '30%';
+            progressText.textContent = 'Uploading file...';
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const response = await fetch('/api/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                progressFill.style.width = '60%';
+                progressText.textContent = 'Processing document...';
+
+                const data = await response.json();
+
+                if (data.success) {
+                    progressFill.style.width = '100%';
+                    progressText.textContent = 'Complete!';
+                    
+                    setTimeout(() => {
+                        showSuccess(`Document uploaded and indexed successfully! ${data.document.chunk_count} chunks created.`);
+                        uploadProgress.classList.add('hidden');
+                        form.reset();
+                        fileName.textContent = '';
+                        
+                        // Redirect to document page after 2 seconds
+                        setTimeout(() => {
+                            window.location.href = `/document/${data.document.doc_id}`;
+                        }, 2000);
+                    }, 500);
+                } else {
+                    throw new Error(data.error || 'Upload failed');
+                }
+            } catch (err) {
+                showError(`Upload failed: ${err.message}`);
+                uploadProgress.classList.add('hidden');
+            } finally {
+                uploadBtn.disabled = false;
+            }
+        });
+
+        function showError(message) {
+            error.textContent = message;
+            error.classList.remove('hidden');
+            success.classList.add('hidden');
+        }
+
+        function showSuccess(message) {
+            success.textContent = message;
+            success.classList.remove('hidden');
+            error.classList.add('hidden');
+        }
+
+        // Load recent uploads
+        async function loadRecentUploads() {
+            try {
+                const response = await fetch('/api/documents');
+                const data = await response.json();
+                
+                if (data.success && data.documents.length > 0) {
+                    const recentSection = document.getElementById('recent-uploads');
+                    const recentList = document.getElementById('recent-list');
+                    const recentDocs = data.documents.slice(0, 3);
+                    
+                    recentList.innerHTML = recentDocs.map(doc => `
+                        <div class="document-card" onclick="window.location.href='/document/${doc.doc_id}'">
+                            <div class="document-header">
+                                <h3>${escapeHtml(doc.filename)}</h3>
+                                <span class="file-type">${doc.file_type.toUpperCase()}</span>
+                            </div>
+                            <div class="document-info">
+                                <p><strong>Chunks:</strong> ${doc.chunk_count || 0}</p>
+                            </div>
+                        </div>
+                    `).join('');
+                    
+                    recentSection.classList.remove('hidden');
+                }
+            } catch (err) {
+                console.error('Error loading recent uploads:', err);
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Load recent uploads on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            loadRecentUploads();
+        });
+    </script>
+</body>
+</html>
