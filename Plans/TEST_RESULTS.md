@@ -42,7 +42,7 @@
 - **Virtual Environment**: ✅ Active
 - **Dependencies**: ✅ All installed
 - **Embedding Model**: all-MiniLM-L6-v2 (384D)
-- **LLM**: Groq API (llama3-8b-8192)
+- **LLM**: Groq API (llama-3.1-8b-instant)
 
 ## Conclusion
 

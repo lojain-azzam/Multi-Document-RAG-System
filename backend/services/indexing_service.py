@@ -3,6 +3,7 @@ Indexing Service - handles document indexing
 """
 import logging
 from pathlib import Path
+from typing import Optional
 from backend.models.chunker import SemanticChunker
 from backend.models.embedder import Embedder
 from backend.models.vector_store import VectorStore
@@ -45,16 +46,18 @@ class IndexingService:
             use_word_count=True
         )
         self.embedder = Embedder(model_name=embedding_model)
-        self.document_manager = DocumentManager()
+        # Don't create a new instance - will be passed or use default
+        self.document_manager = None
         
         logger.info("IndexingService initialized")
     
-    def index_document(self, doc_id: str) -> int:
+    def index_document(self, doc_id: str, document_manager: Optional[DocumentManager] = None) -> int:
         """
         Index a document
         
         Args:
             doc_id: Document ID
+            document_manager: Optional DocumentManager instance (uses self.document_manager if None)
         
         Returns:
             Number of chunks indexed
@@ -65,8 +68,14 @@ class IndexingService:
         try:
             logger.info(f"Starting indexing for document: {doc_id}")
             
+            # Use provided document_manager or create new one
+            doc_mgr = document_manager or self.document_manager or DocumentManager()
+            
+            # Reload metadata to ensure we have the latest
+            doc_mgr._load_metadata()
+            
             # Get document path
-            doc_path = self.document_manager.get_document_path(doc_id)
+            doc_path = doc_mgr.get_document_path(doc_id)
             if not doc_path:
                 raise ValueError(f"Document {doc_id} not found")
             
@@ -126,7 +135,7 @@ class IndexingService:
             )
             
             # Update document metadata
-            self.document_manager.update_document_metadata(doc_id, {
+            doc_mgr.update_document_metadata(doc_id, {
                 "chunk_count": len(chunks),
                 "indexed": True
             })

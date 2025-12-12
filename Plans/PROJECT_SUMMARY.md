@@ -1,228 +1,303 @@
-# Multi-Document RAG System - Project Summary
+# Project Summary
 
-## 🎯 Project Overview
+## 1. Overview
 
-A professional multi-document RAG (Retrieval-Augmented Generation) system that allows users to upload multiple PDF/TXT documents, index them separately, and query them individually using LLM-powered answers.
+This system implements a Retrieval-Augmented Generation (RAG) architecture that enables users to query documents through natural language questions. The core concept follows a structured pipeline:
 
-## 🏗️ Architecture
+1. **Document Upload**: Users upload documents in supported formats (PDF, TXT, MD, DOCX) through a web interface.
 
-### Backend Structure
+2. **Text Extraction**: The system extracts raw text content from the uploaded document, handling different file formats appropriately.
 
-```
-backend/
-├── app.py                    # Flask application (main entry point)
-├── models/                   # Core data models
-│   ├── document_manager.py   # Document upload, storage, text extraction
-│   ├── chunker.py           # Text chunking (250 words, 40 overlap)
-│   ├── embedder.py          # Embedding generation (all-MiniLM-L6-v2)
-│   ├── vector_store.py      # Qdrant vector database integration
-│   ├── retriever.py         # Hybrid retrieval (semantic + keyword)
-│   ├── llm_client.py        # Groq LLM client (Llama 3)
-│   └── exceptions.py        # Custom exceptions
-├── services/                # Business logic services
-│   ├── indexing_service.py  # Document indexing pipeline
-│   └── query_service.py     # Query processing with LLM
-├── templates/               # HTML templates
-│   ├── index.html          # Document list page
-│   ├── upload.html         # Upload page
-│   └── document.html       # Query interface
-└── static/                 # Static assets
-    └── style.css           # Stylesheet
-```
+3. **Text Chunking**: The extracted text is intelligently split into smaller, manageable chunks. These chunks preserve semantic meaning by respecting sentence boundaries and maintaining context through overlapping segments.
 
-### Data Storage
+4. **Vector Embedding**: Each text chunk is converted into a high-dimensional vector representation that captures its semantic meaning. These vectors enable mathematical similarity comparisons between text pieces.
 
-```
-backend/data/documents/
-└── {doc_id}/
-    ├── raw.pdf (or raw.txt)  # Original uploaded file
-    └── extracted.txt         # Extracted text
+5. **Storage**: The vector representations, along with their original text and metadata, are stored in a specialized database optimized for similarity search operations.
 
-backend/qdrant_storage/       # Qdrant database
-└── {collection_name}/        # Per-document collections
-```
+6. **Question Answering**: When a user asks a question, the system:
+   - Converts the question into a vector representation
+   - Searches for the most semantically similar chunks
+   - Retrieves the top-matching chunks
+   - Sends both the question and retrieved chunks to a language model
+   - The language model generates an answer based strictly on the provided context
+   - Returns the answer along with the source chunks used
 
-## 🔄 Workflow
+This approach ensures that answers are grounded in the actual document content, reducing hallucinations and providing traceability to source material.
 
-### 1. Document Upload
-- User uploads PDF or TXT file via web UI
-- Document is saved to `backend/data/documents/{doc_id}/`
-- Text is extracted (PDF → pypdf, TXT → direct read)
-- Extracted text saved to `extracted.txt`
+---
 
-### 2. Document Indexing
-- Text is chunked: 250 words per chunk, 40-word overlap
-- Sentence-aware chunking preserves context
-- Each chunk is embedded using `all-MiniLM-L6-v2` (384D)
-- Embeddings stored in Qdrant collection: `rag_doc_{doc_id}`
-- Metadata stored with each chunk
+## 2. High-Level Architecture
 
-### 3. Query Processing
-- User asks question about specific document
-- Question is embedded using same model
-- Hybrid retrieval finds top 5 chunks:
-  - Semantic search (70% weight)
-  - Keyword boosting (30% weight)
-- Chunks + question sent to Groq LLM (Llama 3)
-- LLM generates answer using only provided chunks
-- Answer + chunks displayed to user
+The system consists of seven major components that work together to enable document-based question answering:
 
-## 🛠️ Technology Stack
+### File Upload Interface
+A web-based interface where users can upload documents. The interface validates file types, handles file uploads, and provides feedback on processing status. It supports drag-and-drop functionality and displays upload progress.
 
-### Backend
-- **Flask 3.0+** - Web framework
-- **Qdrant** - Vector database (local storage)
-- **Sentence Transformers** - Embedding model (`all-MiniLM-L6-v2`)
-- **Groq API** - LLM provider (Llama 3 8B)
-- **pypdf** - PDF text extraction
+### Document Processor
+Responsible for extracting text content from various file formats. This component handles format-specific parsing, text normalization, and error handling. It ensures that text is extracted cleanly regardless of the source format, maintaining document structure where possible.
 
-### Frontend
-- **HTML5/CSS3** - Clean, minimal UI
-- **Vanilla JavaScript** - No frameworks
-- **Responsive Design** - Mobile-friendly
+### Text Chunking Module
+Takes the extracted text and divides it into semantically meaningful segments. The chunking strategy balances several factors:
+- Chunk size (word count limits)
+- Overlap between chunks (to preserve context)
+- Sentence boundaries (to avoid breaking thoughts mid-sentence)
+- Metadata assignment (linking chunks to their source document)
 
-## 📋 API Endpoints
+### Vector Store
+A storage system designed for high-dimensional vector data. Each chunk's vector representation is stored alongside its original text and metadata. The store supports efficient similarity search operations, allowing rapid retrieval of relevant chunks based on semantic similarity.
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/` | Document list page |
-| GET | `/upload` | Upload page |
-| GET | `/document/<id>` | Document query page |
-| POST | `/api/upload` | Upload document |
-| GET | `/api/documents` | Get all documents |
-| GET | `/api/document/<id>` | Get document metadata |
-| POST | `/api/query/<id>` | Query document |
-| POST | `/api/reindex/<id>` | Reindex document |
+### Retrieval Layer
+Implements the search mechanism that finds relevant chunks for a given question. This layer:
+- Converts user questions into vector representations
+- Performs similarity calculations against stored chunk vectors
+- Combines semantic similarity with keyword matching for hybrid retrieval
+- Ranks and filters results based on relevance scores
+- Returns the top-matching chunks with their scores
 
-## ⚙️ Configuration
+### LLM Answer Generator
+A language model interface that generates answers based on provided context. The generator:
+- Receives the user's question and retrieved chunks
+- Uses a carefully crafted prompt that instructs the model to answer only from the provided chunks
+- Generates a coherent, concise answer
+- Handles cases where the answer cannot be found in the chunks
 
-### Chunking
-- **Chunk size**: 250 words
-- **Overlap**: 40 words (16%)
-- **Method**: Sentence-aware word-count chunking
+### Chat Interface with Contextual Sidebar
+A dual-panel user interface that provides:
+- **Main Panel**: Displays the conversation history, user questions, and generated answers in a chat-like format
+- **Sidebar Panel**: Shows the retrieved chunks used for each answer, including:
+  - Chunk identification numbers
+  - Similarity scores
+  - Full chunk text with keyword highlighting
+  - Visual indicators of relevance
 
-### Embeddings
-- **Model**: `all-MiniLM-L6-v2`
-- **Dimensions**: 384
-- **Batch size**: 32
+These components connect in a linear pipeline: Upload → Process → Chunk → Embed → Store → Retrieve → Generate → Display. Each component passes its output to the next, with error handling and logging at each stage.
 
-### Retrieval
-- **Top K**: 5 chunks
-- **Min score**: 0.3
-- **Hybrid search**: 70% semantic + 30% keyword
+---
 
-### LLM
-- **Provider**: Groq
-- **Model**: `llama3-8b-8192`
-- **Max tokens**: 1000
-- **Temperature**: 0.7
+## 3. Document Processing Workflow
 
-## 🚀 Quick Start
+The document processing workflow follows a sequential pipeline:
 
-1. **Install dependencies**:
-   ```bash
-   pip install -r requirements.txt
-   ```
+### Step 1: File Upload
+When a user uploads a document, the system receives the file and performs initial validation. The file is temporarily stored while processing occurs.
 
-2. **Set up environment**:
-   ```bash
-   cp .env.example .env
-   # Edit .env and add GROQ_API_KEY
-   ```
+### Step 2: Text Extraction
+The system identifies the file format and applies the appropriate extraction method:
+- For PDFs: Extracts text from each page, handling various PDF structures
+- For text files: Reads the content directly
+- For other formats: Uses format-specific parsers to extract text content
 
-3. **Run the application**:
-   ```bash
-   python run.py
-   ```
+The extraction process handles encoding issues, special characters, and formatting artifacts.
 
-4. **Access web interface**:
-   ```
-   http://localhost:5001
-   ```
+### Step 3: Text Normalization
+The extracted text undergoes cleaning and normalization:
+- Removes excessive whitespace
+- Normalizes line breaks and paragraph separators
+- Handles encoding issues
+- Preserves important structural elements (paragraphs, sections)
 
-## 📝 Key Features
+### Step 4: Intelligent Chunking
+The normalized text is split into chunks using a sentence-aware algorithm:
+- Respects sentence boundaries to avoid breaking thoughts
+- Creates chunks of approximately 250 words each
+- Implements a 40-word overlap between consecutive chunks to preserve context
+- Ensures chunks are semantically complete units
 
-✅ **Multi-Document Support** - Upload and manage multiple documents  
-✅ **Per-Document Indexing** - Each document has its own Qdrant collection  
-✅ **LLM-Powered Answers** - Uses Groq API for answer generation  
-✅ **Hybrid Search** - Combines semantic and keyword search  
-✅ **PDF & TXT Support** - Handles both file types  
-✅ **Clean UI** - Minimal, modern web interface  
-✅ **Error Handling** - Comprehensive error handling and logging  
-✅ **Reindexing** - Ability to reindex documents  
+This approach maintains context while creating manageable pieces for processing.
 
-## 🔐 Environment Variables
+### Step 5: Metadata Assignment
+Each chunk receives comprehensive metadata:
+- **Unique Identifier**: A sequential ID within the document
+- **Document Reference**: Link back to the source document
+- **Position Information**: Where the chunk appears in the original document
+- **Word Count**: Size information for the chunk
+- **Creation Timestamp**: When the chunk was created
 
-- `GROQ_API_KEY` (required) - Groq API key for LLM
-- `QDRANT_URL` (optional) - Remote Qdrant URL
+This metadata enables traceability and helps users understand the source of information.
 
-## 📊 Data Flow Example
+---
 
-**Query**: "What is the main topic?"
+## 4. Vectorization & Storage
 
-1. Question embedded → 384D vector
-2. Semantic search in `rag_doc_{doc_id}` → top 20 candidates
-3. Keyword boosting → reorder by relevance
-4. Filter by min_score (0.3) → top 5 chunks
-5. Format prompt with chunks + question
-6. Send to Groq LLM → generate answer
-7. Return answer + chunks to user
+The vectorization and storage process transforms text into a searchable format:
 
-## 🎨 UI Pages
+### Vector Transformation
+Each text chunk undergoes vectorization:
+- The chunk text is processed through an embedding model
+- The model generates a high-dimensional vector representation
+- This vector mathematically represents the semantic meaning of the text
+- Similar meanings produce vectors that are mathematically close in vector space
 
-1. **Document List** (`/`) - View all uploaded documents
-2. **Upload** (`/upload`) - Upload new documents
-3. **Document Query** (`/document/<id>`) - Query specific document
+### Storage Architecture
+Vectors are stored in a specialized database structure:
+- Each vector is associated with its original text chunk
+- Metadata is linked to each vector entry
+- The storage system is optimized for fast similarity calculations
+- Collections are organized by document, allowing per-document isolation
 
-## 📦 Dependencies
+### Vector-Text Linkage
+The system maintains bidirectional links:
+- **Vector → Text**: Given a vector, the system can retrieve its original text
+- **Text → Vector**: Given text, the system can locate its vector representation
+- **Metadata Preservation**: All metadata remains accessible through the vector
 
-```
-flask>=3.0.0
-sentence-transformers>=2.2.0
-numpy>=1.24.0
-torch>=2.0.0
-transformers>=4.30.0
-qdrant-client>=1.7.0
-tqdm>=4.65.0
-pypdf>=3.0.0
-groq>=0.4.0
-python-dotenv>=1.0.0
-```
+This structure enables efficient retrieval while maintaining full traceability to source material.
 
-## 🔍 Key Design Decisions
+---
 
-1. **Per-Document Collections**: Each document gets its own Qdrant collection for isolation
-2. **Hybrid Retrieval**: Combines semantic similarity with keyword matching
-3. **LLM Integration**: Uses Groq for fast, cost-effective answer generation
-4. **Sentence-Aware Chunking**: Preserves context better than simple word-count
-5. **Clean Architecture**: Separated models, services, and presentation layers
+## 5. Retrieval Logic
 
-## 📈 Performance
+The retrieval system finds relevant information through semantic similarity:
 
-- **Indexing**: ~5-10 seconds per document (depends on size)
-- **Query**: ~1-3 seconds (includes LLM generation)
-- **Storage**: ~2-5 MB per document (Qdrant + files)
+### Question Embedding
+When a user asks a question:
+- The question text is processed through the same embedding model used for chunks
+- A vector representation is generated for the question
+- This vector captures the semantic intent of the question
 
-## 🐛 Troubleshooting
+### Similarity Search
+The system performs a similarity search:
+- Calculates the mathematical distance between the question vector and all stored chunk vectors
+- Uses cosine similarity or similar distance metrics
+- Optionally combines semantic similarity with keyword matching for hybrid retrieval
+- Ranks all chunks by their relevance score
 
-**Import errors**: Run from project root, not from `backend/` directory  
-**Groq errors**: Check `GROQ_API_KEY` in `.env` file  
-**PDF errors**: Install `pypdf`: `pip install pypdf`  
-**Template errors**: Ensure Flask app is run from project root  
+### Top-K Retrieval
+The system selects the most relevant chunks:
+- Retrieves the top K chunks (typically 5) with the highest similarity scores
+- Applies a minimum similarity threshold to filter out irrelevant results
+- Preserves the ranking order and scores for display
 
-## 📚 Documentation
+### Context Preparation
+The retrieved chunks are prepared for the language model:
+- Chunks are formatted with their IDs and scores
+- They are ordered by relevance (highest score first)
+- The full text of each chunk is included
+- Metadata is preserved for traceability
 
-- `backend/README.md` - Backend documentation
-- `MIGRATION_GUIDE.md` - Migration from old system
-- `PROJECT_SUMMARY.md` - This file
+This retrieval mechanism ensures that only the most relevant document sections are used for answer generation.
 
-## ✨ Future Enhancements
+---
 
-- [ ] Support for more file types (DOCX, etc.)
-- [ ] User authentication
-- [ ] Document versioning
-- [ ] Query history
-- [ ] Export functionality
-- [ ] Advanced filtering options
-- [ ] Multi-document queries
+## 6. Question Answering Workflow
 
+The answer generation pipeline follows a strict context-based approach:
+
+### Input Preparation
+The system prepares inputs for the language model:
+- **User Question**: The original question from the user
+- **Retrieved Chunks**: The top K most relevant chunks with their scores
+- **System Instructions**: A prompt that instructs the model to:
+  - Answer only using information from the provided chunks
+  - State clearly if the answer cannot be found in the chunks
+  - Provide concise, accurate answers
+  - Avoid making up information
+
+### LLM Processing
+The language model processes the inputs:
+- Receives the formatted prompt containing the question and chunks
+- Analyzes the semantic relationship between the question and chunks
+- Generates a coherent answer based solely on the provided context
+- Ensures the answer is relevant and accurate
+
+### Answer Generation
+The model generates the final answer:
+- Synthesizes information from multiple chunks if needed
+- Creates a natural-language response
+- Maintains accuracy by referencing only the provided context
+- Handles cases where no relevant information exists
+
+### Response Delivery
+The system delivers the complete response:
+- **Answer Display**: The generated answer is shown in the main chat interface
+- **Chunk Sidebar**: The retrieved chunks are displayed in the sidebar with:
+  - Visual highlighting of keywords from the question
+  - Similarity scores for each chunk
+  - Full chunk text for user verification
+  - Chunk identification for reference
+
+### User Interaction
+Users can:
+- View the answer in the main panel
+- Examine the source chunks in the sidebar
+- Verify the answer's accuracy by reading the original chunks
+- Ask follow-up questions that build on previous context
+- See the conversation history in a chat-like format
+
+This workflow ensures transparency, accuracy, and user confidence in the system's responses.
+
+---
+
+## System Benefits
+
+This architecture provides several key advantages:
+
+1. **Accuracy**: Answers are grounded in actual document content, reducing errors and hallucinations
+2. **Traceability**: Users can verify answers by examining source chunks
+3. **Scalability**: Each document is processed independently, allowing parallel processing
+4. **Flexibility**: Supports multiple document formats and can handle various document types
+5. **Transparency**: Users see exactly which parts of the document were used to generate answers
+6. **Efficiency**: Vector-based retrieval is fast, even with large document collections
+
+The system balances performance, accuracy, and user experience to provide a reliable document question-answering solution.
+
+---
+
+## 7. Technical Specifications
+
+This section outlines the specific technical choices and configurations used in the system implementation.
+
+### LLM Configuration
+
+**Provider**: Groq  
+**Model**: llama-3.1-8b-instant  
+**API Key**: Provided via `GROQ_API_KEY` environment variable  
+**Context Restriction**: Yes - The LLM is explicitly instructed to answer ONLY from the retrieved chunks. If information is not found in the chunks, it responds with "The document does not contain this information."
+
+### Vector Storage
+
+**Storage Type**: Qdrant (local file-based vector database)  
+**Storage Location**: `./backend/qdrant_storage/`  
+**Storage Method**: Vectors are stored in Qdrant collections, not JSON files or SQL tables  
+**Collection Structure**: Each document has its own isolated collection named `rag_doc_{document_id}`  
+**Similarity Metric**: Cosine similarity
+
+### Chunking Configuration
+
+**Strategy**: Fixed-size chunks with sentence-aware splitting  
+**Chunk Size**: 250 words per chunk  
+**Overlap**: 40 words between consecutive chunks  
+**Method**: Word-count based with sentence boundary preservation  
+**Boundary Preservation**: Respects sentence boundaries to avoid breaking thoughts mid-sentence
+
+### Retrieval Configuration
+
+**Chunks Retrieved**: Top 5 chunks per query (`top_k=5`)  
+**Minimum Score Threshold**: 0.3 (configurable)  
+**Search Type**: Hybrid retrieval (combines semantic similarity with keyword matching)  
+**Semantic Weight**: 0.7  
+**Keyword Weight**: 0.3
+
+### Multi-Document Support
+
+**Multi-Document Search**: Yes - Each document has its own isolated Qdrant collection  
+**Document Filtering**: Yes - Queries are automatically filtered to search only within the selected document's collection  
+**Collection Naming**: `rag_doc_{document_id}` format ensures complete isolation between documents
+
+### Chunk Metadata
+
+Each chunk stores the following metadata:
+- **chunk_id**: Unique identifier for the chunk
+- **document_id**: Reference to source document (via collection name)
+- **text**: Original chunk text
+- **created_at**: Timestamp when chunk was created
+- **Additional metadata**: Any custom metadata passed during indexing
+
+### Document Processing
+
+**Supported Formats**: PDF, TXT, MD (Markdown), DOCX  
+**File Size Limit**: 16MB maximum  
+**Text Extraction**: Format-specific parsers extract text while handling encoding issues and formatting artifacts  
+**Processing**: Automatic indexing occurs immediately after upload
+
+These specifications ensure consistent behavior, optimal performance, and reliable document isolation within the multi-document RAG system.

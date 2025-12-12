@@ -150,16 +150,9 @@ class Embedder:
         
         try:
             if self.use_transformer:
-                # Use tqdm if available
-                try:
-                    from tqdm import tqdm
-                    iterator = tqdm(texts, desc="Embedding texts") if show_progress else texts
-                except ImportError:
-                    iterator = texts
-                    show_progress = False
-                
+                # Pass texts directly - model.encode handles progress bar internally
                 embeddings = self.model.encode(
-                    iterator,
+                    texts,
                     batch_size=batch_size,
                     convert_to_numpy=True,
                     show_progress_bar=show_progress

@@ -17,11 +17,15 @@
         </header>
 
         <main class="document-main">
+            <!-- Document Header -->
             <div class="document-header">
-                <h2 id="document-title">Document Query</h2>
-                <a href="/" class="btn btn-secondary">Back to Documents</a>
+                <div class="document-title-wrapper">
+                    <h2 id="document-title">Document Query</h2>
+                </div>
+                <a href="/" class="btn btn-secondary btn-back">Back to Documents</a>
             </div>
 
+            <!-- Query Section (Left Column) -->
             <div class="query-section">
                 <!-- Message History -->
                 <div id="message-history" class="message-history"></div>
@@ -46,9 +50,12 @@
                 <div id="error" class="error hidden"></div>
             </div>
 
-            <!-- Chunks Panel -->
+            <!-- Chunks Panel (Right Column) -->
             <div class="chunks-panel hidden" id="chunks-panel">
-                <h3>Retrieved Chunks</h3>
+                <div class="chunks-panel-header">
+                    <h3>Retrieved Chunks</h3>
+                    <span class="chunks-count" id="chunks-count"></span>
+                </div>
                 <div id="chunks-list" class="chunks-list"></div>
             </div>
         </main>
@@ -147,6 +154,7 @@
                 });
 
                 const data = await response.json();
+                console.log('Query response:', data); // Debug log
 
                 if (data.success) {
                     // Display answer with typing animation
@@ -154,7 +162,10 @@
                     
                     // Display chunks with staggered animation
                     if (data.chunks && data.chunks.length > 0) {
+                        console.log('Chunks received:', data.chunks.length);
                         displayChunks(data.chunks);
+                    } else {
+                        console.warn('No chunks in response');
                     }
                 } else {
                     throw new Error(data.error || 'Query failed');
@@ -180,10 +191,7 @@
             answerSection.classList.remove('hidden');
             answerContent.textContent = '';
             
-            // Add assistant message to history
-            addMessageToHistory(answer, 'assistant');
-            
-            // Typewriter effect
+            // Typewriter effect - answer appears only in Answer box
             let index = 0;
             const typingSpeed = 20;
             
@@ -200,28 +208,42 @@
         }
 
         function displayChunks(chunks) {
+            console.log('Displaying chunks:', chunks); // Debug log
             chunksPanel.classList.remove('hidden');
             chunksList.innerHTML = '';
             
+            if (!chunks || chunks.length === 0) {
+                console.warn('No chunks to display');
+                const chunksCount = document.getElementById('chunks-count');
+                if (chunksCount) chunksCount.textContent = '';
+                return;
+            }
+            
+            // Update chunks count
+            const chunksCount = document.getElementById('chunks-count');
+            if (chunksCount) {
+                chunksCount.textContent = `(${chunks.length})`;
+            }
+            
             chunks.forEach((chunk, index) => {
-                setTimeout(() => {
-                    const chunkCard = document.createElement('div');
-                    chunkCard.className = 'chunk-card';
-                    chunkCard.style.animationDelay = `${index * 0.1}s`;
-                    
-                    const highlightedText = highlightKeywords(chunk.text, questionKeywords);
-                    
-                    chunkCard.innerHTML = `
-                        <div class="chunk-header">
-                            <span class="chunk-id">Chunk ${chunk.id}</span>
-                            <span class="chunk-score">Score: ${chunk.score.toFixed(4)}</span>
-                        </div>
-                        <div class="chunk-text">${highlightedText}</div>
-                    `;
-                    
-                    chunksList.appendChild(chunkCard);
-                }, index * 100);
+                const chunkCard = document.createElement('div');
+                chunkCard.className = 'chunk-card';
+                chunkCard.style.animationDelay = `${index * 0.1}s`;
+                
+                const highlightedText = highlightKeywords(chunk.text || '', questionKeywords);
+                
+                chunkCard.innerHTML = `
+                    <div class="chunk-header">
+                        <span class="chunk-id">Chunk ${chunk.id || index + 1}</span>
+                        <span class="chunk-score">Score: ${(chunk.score || 0).toFixed(4)}</span>
+                    </div>
+                    <div class="chunk-text">${highlightedText}</div>
+                `;
+                
+                chunksList.appendChild(chunkCard);
             });
+            
+            console.log('Chunks displayed:', chunksList.children.length);
         }
 
         function highlightKeywords(text, keywords) {

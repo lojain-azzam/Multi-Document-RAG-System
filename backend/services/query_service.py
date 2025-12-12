@@ -22,7 +22,7 @@ class QueryService:
         embedding_model: str = "all-MiniLM-L6-v2",
         qdrant_path: str = "./backend/qdrant_storage",
         llm_provider: str = "groq",
-        llm_model: str = "llama3-8b-8192"
+        llm_model: str = "llama-3.1-8b-instant"
     ):
         """
         Initialize query service
@@ -119,17 +119,21 @@ class QueryService:
             
             chunks_text = "\n\n".join(chunk_texts)
             
-            # Create LLM prompt
-            prompt = f"""You are a RAG assistant. Use ONLY the chunks provided below to answer the question.
+            # Create LLM prompt with strict instructions
+            prompt = f"""You are a RAG assistant. You MUST answer ONLY using the information provided in the chunks below. Do NOT use any knowledge from your training data or general knowledge.
 
-If the answer is not in the chunks, say "The document does not contain this information."
+CRITICAL RULES:
+1. If the answer is not explicitly stated in the chunks, you MUST respond with: "The document does not contain this information."
+2. Do NOT infer, assume, or add information that is not in the chunks.
+3. Do NOT use any external knowledge about the topic.
+4. Base your answer ONLY on what is written in the chunks provided.
 
 Question: {question}
 
-Chunks:
+Chunks from the document:
 {chunks_text}
 
-Answer:"""
+Answer (based ONLY on the chunks above):"""
             
             # Generate answer with LLM
             logger.info("Generating answer with LLM...")

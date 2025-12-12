@@ -51,7 +51,7 @@ RAG project/
 
 ## ✨ Features
 
-- **Multi-Document Support**: Upload and manage multiple PDF/TXT documents
+- **Multi-Document Support**: Upload and manage multiple documents (PDF, TXT, MD, DOCX)
 - **Per-Document Indexing**: Each document gets its own Qdrant collection
 - **LLM-Powered Answers**: Uses Groq API (Llama 3) for answer generation
 - **Modern UI**: Dark theme with 3D animations and smooth transitions
@@ -68,7 +68,7 @@ RAG project/
 
 - **Chunking**: 250 words per chunk, 40-word overlap
 - **Embeddings**: all-MiniLM-L6-v2 (384 dimensions)
-- **LLM**: Groq API with llama3-8b-8192
+- **LLM**: Groq API with llama-3.1-8b-instant
 - **Vector DB**: Qdrant (local storage)
 
 ## 📝 License

@@ -29,7 +29,7 @@ backend/
 
 ### 2. New Features
 
-- ✅ Multi-document support (upload multiple PDF/TXT files)
+- ✅ Multi-document support (upload multiple files: PDF, TXT, MD, DOCX)
 - ✅ Per-document Qdrant collections (`rag_doc_{doc_id}`)
 - ✅ LLM integration (Groq API with Llama 3)
 - ✅ Document management system
@@ -48,6 +48,7 @@ backend/
 
 **New Requirements:**
 - `pypdf` - PDF text extraction
+- `python-docx` - DOCX text extraction
 - `groq` - LLM API client
 - `python-dotenv` - Environment variables
 
@@ -111,7 +112,7 @@ backend/
 To test the new system:
 
 1. Start the server: `python run.py`
-2. Upload a test PDF or TXT file
+2. Upload a test file (PDF, TXT, MD, or DOCX)
 3. Wait for indexing to complete
 4. Query the document
 5. Verify answer and chunks are displayed
@@ -126,6 +127,9 @@ To test the new system:
 
 **Issue**: PDF extraction fails
 - **Solution**: Install `pypdf`: `pip install pypdf`
+
+**Issue**: DOCX extraction fails
+- **Solution**: Install `python-docx`: `pip install python-docx`
 
 **Issue**: Templates not found
 - **Solution**: Make sure you're running from project root, not from `backend/` directory

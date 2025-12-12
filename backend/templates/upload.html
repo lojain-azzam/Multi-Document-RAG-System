@@ -18,7 +18,13 @@
 
         <main>
             <div class="page-header">
-                <h2>Upload Document</h2>
+                <div>
+                    <h2>Upload Document</h2>
+                    <div class="upload-note">
+                        <p><strong>Supported Formats:</strong> PDF • TXT • MD (Markdown) • DOCX (Word documents)</p>
+                        <p><strong>Note:</strong> Maximum file size is 16MB. After upload, the document will be automatically indexed.</p>
+                    </div>
+                </div>
             </div>
 
             <div class="upload-section">
@@ -32,9 +38,9 @@
                                 <path d="M16 17H8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                                 <path d="M10 9H9H8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                             </svg>
-                            <span class="file-label-text">Drag & Drop your PDF or TXT file here</span>
+                            <span class="file-label-text">Drag & Drop your file here (PDF, TXT, MD, DOCX)</span>
                             <span class="file-label-text file-label-subtext">or click to browse</span>
-                            <input type="file" id="file-input" name="file" accept=".pdf,.txt" required>
+                            <input type="file" id="file-input" name="file" accept=".pdf,.txt,.md,.docx" required>
                         </label>
                         <div id="file-name" class="file-name"></div>
                     </div>
@@ -53,21 +59,6 @@
                     </div>
                     <p id="progress-text" class="progress-text">Uploading and indexing document...</p>
                 </div>
-            </div>
-
-            <div class="info-section">
-                <h3>Supported Formats</h3>
-                <ul>
-                    <li><strong>PDF:</strong> Text will be extracted from PDF files</li>
-                    <li><strong>TXT:</strong> Plain text files</li>
-                </ul>
-                <p class="info-note"><strong>Note:</strong> Maximum file size is 16MB. After upload, the document will be automatically indexed.</p>
-            </div>
-
-            <!-- Recent Uploads Section -->
-            <div id="recent-uploads" class="info-section recent-uploads-section hidden">
-                <h3>Recently Uploaded</h3>
-                <div id="recent-list" class="documents-list recent-list-grid"></div>
             </div>
         </main>
     </div>
@@ -163,8 +154,8 @@
 
             // Validate file type
             const ext = file.name.split('.').pop().toLowerCase();
-            if (ext !== 'pdf' && ext !== 'txt') {
-                showError('Only PDF and TXT files are allowed');
+            if (!['pdf', 'txt', 'md', 'docx'].includes(ext)) {
+                showError('Only PDF, TXT, MD, and DOCX files are allowed');
                 return;
             }
 
@@ -235,47 +226,6 @@
             success.classList.remove('hidden');
             error.classList.add('hidden');
         }
-
-        // Load recent uploads
-        async function loadRecentUploads() {
-            try {
-                const response = await fetch('/api/documents');
-                const data = await response.json();
-                
-                if (data.success && data.documents.length > 0) {
-                    const recentSection = document.getElementById('recent-uploads');
-                    const recentList = document.getElementById('recent-list');
-                    const recentDocs = data.documents.slice(0, 3);
-                    
-                    recentList.innerHTML = recentDocs.map(doc => `
-                        <div class="document-card" onclick="window.location.href='/document/${doc.doc_id}'">
-                            <div class="document-header">
-                                <h3>${escapeHtml(doc.filename)}</h3>
-                                <span class="file-type">${doc.file_type.toUpperCase()}</span>
-                            </div>
-                            <div class="document-info">
-                                <p><strong>Chunks:</strong> ${doc.chunk_count || 0}</p>
-                            </div>
-                        </div>
-                    `).join('');
-                    
-                    recentSection.classList.remove('hidden');
-                }
-            } catch (err) {
-                console.error('Error loading recent uploads:', err);
-            }
-        }
-
-        function escapeHtml(text) {
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
-        }
-
-        // Load recent uploads on page load
-        window.addEventListener('DOMContentLoaded', () => {
-            loadRecentUploads();
-        });
     </script>
 </body>
 </html>

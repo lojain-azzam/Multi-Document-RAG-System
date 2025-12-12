@@ -31,14 +31,14 @@ class GroqLLMClient(LLMClient):
     def __init__(
         self,
         api_key: Optional[str] = None,
-        model: str = "llama3-8b-8192"
+        model: str = "llama-3.1-8b-instant"
     ):
         """
         Initialize Groq client
         
         Args:
             api_key: Groq API key (defaults to GROQ_API_KEY env var)
-            model: Model name (default: llama3-8b-8192)
+            model: Model name (default: llama-3.1-8b-instant)
         """
         if not HAS_GROQ:
             raise ImportError("groq package is required. Install with: pip install groq")

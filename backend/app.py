@@ -46,7 +46,7 @@ indexing_service = IndexingService()
 query_service = QueryService()
 
 # Allowed file extensions
-ALLOWED_EXTENSIONS = {'pdf', 'txt'}
+ALLOWED_EXTENSIONS = {'pdf', 'txt', 'md', 'docx'}
 
 
 def allowed_file(filename):
@@ -72,6 +72,12 @@ def document_page(doc_id):
     return render_template('document.html', doc_id=doc_id)
 
 
+@app.route('/favicon.ico')
+def favicon():
+    """Return 204 No Content for favicon requests"""
+    return '', 204
+
+
 @app.route('/api/upload', methods=['POST'])
 def upload():
     """Handle document upload"""
@@ -84,7 +90,7 @@ def upload():
             return jsonify({'error': 'No file selected'}), 400
         
         if not allowed_file(file.filename):
-            return jsonify({'error': 'Invalid file type. Only PDF and TXT files are allowed.'}), 400
+            return jsonify({'error': 'Invalid file type. Only PDF, TXT, MD, and DOCX files are allowed.'}), 400
         
         # Save file temporarily
         filename = secure_filename(file.filename)
@@ -100,9 +106,9 @@ def upload():
                 file_type=file_type
             )
             
-            # Index document
+            # Index document (pass the same document_manager instance)
             logger.info(f"Indexing document: {metadata['doc_id']}")
-            chunk_count = indexing_service.index_document(metadata['doc_id'])
+            chunk_count = indexing_service.index_document(metadata['doc_id'], document_manager=document_manager)
             metadata['chunk_count'] = chunk_count
             
             # Clean up temp file
@@ -216,7 +222,7 @@ def reindex(doc_id):
         
         # Reindex
         logger.info(f"Reindexing document: {doc_id}")
-        chunk_count = indexing_service.index_document(doc_id)
+        chunk_count = indexing_service.index_document(doc_id, document_manager=document_manager)
         
         return jsonify({
             'success': True,
@@ -227,6 +233,49 @@ def reindex(doc_id):
     except Exception as e:
         logger.error(f"Error reindexing document: {e}")
         return jsonify({'error': f'Reindexing failed: {str(e)}'}), 500
+
+
+@app.route('/api/document/<doc_id>', methods=['DELETE'])
+def delete_document(doc_id):
+    """Delete a document"""
+    try:
+        # Check if document exists
+        document = document_manager.get_document(doc_id)
+        if not document:
+            return jsonify({'error': 'Document not found'}), 404
+        
+        # Delete Qdrant collection
+        try:
+            from backend.models.vector_store import VectorStore
+            from backend.models.embedder import Embedder
+            
+            collection_name = f"rag_doc_{doc_id}"
+            embedder = Embedder()
+            vector_store = VectorStore(
+                embedding_dim=embedder.embedding_dimension,
+                collection_name=collection_name,
+                qdrant_path="./backend/qdrant_storage"
+            )
+            vector_store.delete_collection()
+            logger.info(f"Deleted Qdrant collection: {collection_name}")
+        except Exception as e:
+            logger.warning(f"Error deleting Qdrant collection (may not exist): {e}")
+        
+        # Delete document files and metadata
+        success = document_manager.delete_document(doc_id)
+        
+        if success:
+            logger.info(f"Document deleted successfully: {doc_id}")
+            return jsonify({
+                'success': True,
+                'message': 'Document deleted successfully'
+            }), 200
+        else:
+            return jsonify({'error': 'Failed to delete document'}), 500
+        
+    except Exception as e:
+        logger.error(f"Error deleting document: {e}")
+        return jsonify({'error': f'Deletion failed: {str(e)}'}), 500
 
 
 @app.errorhandler(404)

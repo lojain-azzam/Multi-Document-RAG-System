@@ -4,7 +4,7 @@ A professional multi-document RAG (Retrieval-Augmented Generation) system built 
 
 ## Features
 
-- **Multi-Document Support**: Upload and manage multiple PDF/TXT documents
+- **Multi-Document Support**: Upload and manage multiple documents (PDF, TXT, MD, DOCX)
 - **Per-Document Indexing**: Each document gets its own Qdrant collection
 - **LLM-Powered Answers**: Uses Groq API (Llama 3) for answer generation
 - **Hybrid Search**: Combines semantic and keyword search for better retrieval
@@ -34,7 +34,7 @@ backend/
 └── data/                    # Data storage
     └── documents/           # Uploaded documents
         └── {doc_id}/
-            ├── raw.pdf/txt
+            ├── raw.pdf/txt/md/docx
             └── extracted.txt
 ```
 
@@ -91,7 +91,7 @@ backend/
 
 ### LLM
 - Provider: Groq
-- Model: `llama3-8b-8192`
+- Model: `llama-3.1-8b-instant`
 - Max tokens: 1000
 - Temperature: 0.7
 
@@ -99,7 +99,7 @@ backend/
 
 1. **Upload a document**:
    - Go to `/upload`
-   - Select a PDF or TXT file
+   - Select a file (PDF, TXT, MD, or DOCX)
    - Document will be automatically indexed
 
 2. **Query a document**:

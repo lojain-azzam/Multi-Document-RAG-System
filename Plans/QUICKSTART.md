@@ -37,7 +37,7 @@
 
 1. **Upload a document**:
    - Click "Upload" in navigation
-   - Select a PDF or TXT file
+   - Select a file (PDF, TXT, MD, or DOCX)
    - Wait for indexing (progress bar will show)
 
 2. **Query the document**:
@@ -63,6 +63,9 @@
 
 **PDF extraction fails?**
 - Install pypdf: `pip install pypdf`
+
+**DOCX extraction fails?**
+- Install python-docx: `pip install python-docx`
 
 **Import errors?**
 - Make sure you're running from project root

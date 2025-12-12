@@ -18,6 +18,13 @@ except ImportError:
     HAS_PYPDF = False
     logger.warning("pypdf not available. PDF extraction will fail.")
 
+try:
+    from docx import Document
+    HAS_DOCX = True
+except ImportError:
+    HAS_DOCX = False
+    logger.warning("python-docx not available. DOCX extraction will fail.")
+
 
 class DocumentManager:
     """
@@ -69,7 +76,7 @@ class DocumentManager:
         Args:
             file_path: Temporary file path
             filename: Original filename
-            file_type: File type ('pdf' or 'txt')
+            file_type: File type ('pdf', 'txt', 'md', or 'docx')
         
         Returns:
             Dictionary with document_id and metadata
@@ -84,10 +91,15 @@ class DocumentManager:
         doc_dir.mkdir(exist_ok=True)
         
         # Determine file extension
-        if file_type.lower() == 'pdf':
+        file_type_lower = file_type.lower()
+        if file_type_lower == 'pdf':
             ext = '.pdf'
-        elif file_type.lower() == 'txt':
+        elif file_type_lower == 'txt':
             ext = '.txt'
+        elif file_type_lower == 'md':
+            ext = '.md'
+        elif file_type_lower == 'docx':
+            ext = '.docx'
         else:
             raise ValueError(f"Unsupported file type: {file_type}")
         
@@ -135,11 +147,11 @@ class DocumentManager:
     
     def extract_text(self, file_path: str, file_type: str) -> str:
         """
-        Extract text from PDF or TXT file
+        Extract text from PDF, TXT, MD, or DOCX file
         
         Args:
             file_path: Path to file
-            file_type: File type ('pdf' or 'txt')
+            file_type: File type ('pdf', 'txt', 'md', or 'docx')
         
         Returns:
             Extracted text
@@ -148,10 +160,15 @@ class DocumentManager:
             ValueError: If file type is not supported
             Exception: If extraction fails
         """
-        if file_type.lower() == 'pdf':
+        file_type_lower = file_type.lower()
+        if file_type_lower == 'pdf':
             return self._extract_from_pdf(file_path)
-        elif file_type.lower() == 'txt':
+        elif file_type_lower == 'txt':
             return self._extract_from_txt(file_path)
+        elif file_type_lower == 'md':
+            return self._extract_from_md(file_path)
+        elif file_type_lower == 'docx':
+            return self._extract_from_docx(file_path)
         else:
             raise ValueError(f"Unsupported file type: {file_type}")
     
@@ -190,6 +207,47 @@ class DocumentManager:
         except Exception as e:
             logger.error(f"Error reading TXT file: {e}")
             raise Exception(f"TXT extraction failed: {e}")
+    
+    def _extract_from_md(self, file_path: str) -> str:
+        """Extract text from Markdown file"""
+        try:
+            with open(file_path, 'r', encoding='utf-8') as f:
+                text = f.read()
+            logger.info(f"Extracted {len(text)} characters from MD file")
+            return text
+        except Exception as e:
+            logger.error(f"Error reading MD file: {e}")
+            raise Exception(f"MD extraction failed: {e}")
+    
+    def _extract_from_docx(self, file_path: str) -> str:
+        """Extract text from DOCX file"""
+        if not HAS_DOCX:
+            raise ImportError("python-docx is required for DOCX extraction. Install with: pip install python-docx")
+        
+        try:
+            doc = Document(file_path)
+            text_parts = []
+            
+            for paragraph in doc.paragraphs:
+                if paragraph.text.strip():
+                    text_parts.append(paragraph.text)
+            
+            # Also extract text from tables
+            for table in doc.tables:
+                for row in table.rows:
+                    row_text = []
+                    for cell in row.cells:
+                        if cell.text.strip():
+                            row_text.append(cell.text.strip())
+                    if row_text:
+                        text_parts.append(" | ".join(row_text))
+            
+            extracted_text = "\n\n".join(text_parts)
+            logger.info(f"Extracted {len(extracted_text)} characters from DOCX file")
+            return extracted_text
+        except Exception as e:
+            logger.error(f"Error extracting DOCX text: {e}")
+            raise Exception(f"DOCX extraction failed: {e}")
     
     def get_document_path(self, doc_id: str) -> Optional[Path]:
         """Get path to extracted text file for a document"""
