@@ -59,10 +59,6 @@ Query documents with natural language questions and view retrieved source chunks
 
 ![Chat Interface](docs/images/chat-interface.png)
 
-> **Note**: To add screenshots, save your images as:
-> - `docs/images/documents-list.png` - Main documents list page
-> - `docs/images/upload-page.png` - Document upload page  
-> - `docs/images/chat-interface.png` - Document query/chat page
 
 ## ✨ Features
 
