@@ -17,6 +17,7 @@
 ## 📋 Table of Contents
 
 - [Overview](#-overview)
+- [Screenshots](#-screenshots)
 - [Features](#-features)
 - [Tech Stack](#-tech-stack)
 - [Quick Start](#-quick-start)
@@ -40,6 +41,28 @@ Multi-Document RAG System is a production-ready application that enables users t
 - **LLM Integration**: Powered by Groq API with strict context-only answering
 - **Modern UI**: Dark-themed interface with 3D animations and smooth transitions
 - **Per-Document Isolation**: Each document has its own vector collection
+
+## 📸 Screenshots
+
+### Documents List Page
+The main page displays all uploaded documents as interactive 3D cards with hover effects.
+
+![Documents List Page](docs/images/documents-list.png)
+
+### Upload Page
+Modern drag-and-drop interface for uploading documents with real-time progress feedback.
+
+![Upload Page](docs/images/upload-page.png)
+
+### Chat Interface
+Query documents with natural language questions and view retrieved source chunks.
+
+![Chat Interface](docs/images/chat-interface.png)
+
+> **Note**: To add screenshots, save your images as:
+> - `docs/images/documents-list.png` - Main documents list page
+> - `docs/images/upload-page.png` - Document upload page  
+> - `docs/images/chat-interface.png` - Document query/chat page
 
 ## ✨ Features
 

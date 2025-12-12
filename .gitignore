@@ -40,3 +40,7 @@ Thumbs.db
 # Temporary files
 *.tmp
 *.bak
+
+# Screenshots (keep the directory structure)
+# docs/images/*.png
+# docs/images/*.jpg
